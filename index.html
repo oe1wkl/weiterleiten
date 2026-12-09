@@ -50,7 +50,7 @@ a{color:var(--sky)}
 </head>
 <body>
 <main>
-<header><h1>Weiterleiten</h1><button id="gear" aria-label="Einstellungen">Einstellungen</button></header>
+<header><h1>Weiterleiten</h1><span><button id="neu" hidden>Nächster</button> <button id="gear" aria-label="Einstellungen">Einstellungen</button></span></header>
 
 <section id="settings" hidden>
   <h2>Einstellungen</h2>
@@ -68,7 +68,9 @@ a{color:var(--sky)}
 
 <section id="empty" hidden>
   <h2>Kein Artikel übergeben</h2>
-  <p class="hint">Normalerweise kommst du über den Kurzbefehl „Weiterleiten“ aus dem Teilen-Menü hierher. Du kannst einen Link auch einfügen:</p>
+  <p class="hint">In Feedly: Teilen › Link kopieren. Dann hier tippen:</p>
+  <button id="paste" class="primary">Link aus Zwischenablage holen</button>
+  <p class="hint">Oder den Link selbst einfügen:</p>
   <label for="manual">Link</label>
   <input id="manual" type="url" placeholder="https://…">
   <div class="row"><span></span><button id="go" style="width:auto">Laden</button></div>
@@ -297,7 +299,7 @@ $('flip').addEventListener('click', async () => {
 /* ---------- Start ---------- */
 function start(url, title){
   art = {url, title:title || ''};
-  $('empty').hidden = true; $('work').hidden = false;
+  $('empty').hidden = true; $('work').hidden = false; $('neu').hidden = false;
   $('prev').href = url;
   try{ $('phost').textContent = new URL(url).hostname.replace(/^www\./, ''); }catch(e){}
   if (title){ $('text').value = title; }
@@ -308,6 +310,14 @@ let u = q.get('url') || '', t = q.get('title') || '';
 if (!/^https?:\/\//i.test(u)){ const m = (u + ' ' + (q.get('text') || '')).match(/https?:\/\/\S+/); u = m ? m[0] : ''; }
 if (u) start(u, t);
 else { $('empty').hidden = false; }
+$('paste').addEventListener('click', async () => {
+  try{
+    const txt = await navigator.clipboard.readText();
+    const m = (txt || '').match(/https?:\/\/\S+/);
+    if (m) start(m[0], ''); else { $('manual').value = txt || ''; $('manual').focus(); }
+  }catch(e){ $('manual').focus(); }
+});
+$('neu').addEventListener('click', () => { location.href = location.pathname; });
 $('go').addEventListener('click', () => { const v = $('manual').value.trim(); if (/^https?:\/\//i.test(v)) start(v, ''); });
 if (!LS.get('handle', '')) openSettings(true);
 renderChips();
