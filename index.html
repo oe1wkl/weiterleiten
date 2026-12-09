@@ -317,7 +317,8 @@ function findUrl(raw){
   return '';
 }
 let u = findUrl(q.get('url')) || findUrl(q.get('text')) || findUrl(location.search.slice(1)) || findUrl(location.hash.slice(1));
-const t = q.get('title') || '';
+let t = q.get('title') || '';
+if (!u && !t && q.get('url')) t = q.get('url').trim();
 if (u) start(u, t);
 else {
   $('empty').hidden = false;
@@ -328,11 +329,11 @@ $('paste').addEventListener('click', async () => {
   try{
     const txt = await navigator.clipboard.readText();
     const m = (txt || '').match(/https?:\/\/\S+/);
-    if (m) start(m[0], ''); else { $('manual').value = txt || ''; $('manual').focus(); }
+    if (m) start(m[0], t); else { $('manual').value = txt || ''; $('manual').focus(); }
   }catch(e){ $('manual').focus(); }
 });
 $('neu').addEventListener('click', () => { location.href = location.pathname; });
-$('go').addEventListener('click', () => { const v = $('manual').value.trim(); if (/^https?:\/\//i.test(v)) start(v, ''); });
+$('go').addEventListener('click', () => { const v = $('manual').value.trim(); if (/^https?:\/\//i.test(v)) start(v, t); });
 if (!LS.get('handle', '')) openSettings(true);
 renderChips();
 }
