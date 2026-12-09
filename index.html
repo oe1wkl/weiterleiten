@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1b2d">
+<title>Weiterleiten</title>
+<style>
+/* VOICE: ruhiges Werkzeug für unterwegs, eine Hand, ein Daumen
+   IDEA: Laufzettel eines Redaktionstischs: Artikel oben, zwei Ausgänge unten
+   PICTURE: die Linkvorschau-Karte so, wie sie auf Bluesky erscheint
+   COLOUR and TYPE: tiefes Nachtblau, Bluesky-Blau als Akzent, Flipboard-Rot als zweiter Ausgang; Inter-artige Systemschrift
+   LAYOUT: eine Spalte, große Daumen-Ziele, Einstellungen hinter einem Knopf */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fa,#0f1b2d);--card:light-dark(#fff,#18273e);--ink:light-dark(#0f1b2d,#e9eef6);--mut:light-dark(#5b6678,#9fb0c8);--line:light-dark(#dde3ec,#2a3c58);--sky:#1185fe;--flip:#e12828;--ok:#0a8a4a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:560px;margin:0 auto;padding:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+h1{font-size:22px;margin:0;line-height:1.1}
+h2{font-size:17px;margin:0 0 8px}
+button,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button.primary{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:600;width:100%}
+button.flip{background:var(--flip);border-color:var(--flip);color:#fff;font-weight:600;width:100%}
+button:disabled{opacity:.5}
+input,textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px}
+textarea{min-height:110px;resize:vertical}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
+.preview{display:block;border:1px solid var(--line);border-radius:12px;overflow:hidden;text-decoration:none;color:inherit;background:var(--bg)}
+.preview img{display:block;width:100%;aspect-ratio:1.91/1;object-fit:cover;background:var(--line)}
+.preview div{padding:10px 12px}
+.preview b{display:block;font-size:15px;line-height:1.3}
+.preview small{display:block;color:var(--mut);font-size:13px;margin-top:4px;overflow-wrap:anywhere}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{min-height:38px;border-radius:999px;padding:0 12px;font-size:15px}
+.chip.on{background:var(--sky);border-color:var(--sky);color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:8px 0 12px;font-size:14px;color:var(--mut)}
+.count.over{color:var(--flip);font-weight:600}
+.msg{font-size:15px;margin-top:10px;overflow-wrap:anywhere}
+.msg.ok{color:var(--ok)}.msg.err{color:var(--flip)}
+.done{font-size:14px;color:var(--ok);margin-top:6px}
+.hint{font-size:14px;color:var(--mut);margin:8px 0 0}
+#settings[hidden],#empty[hidden],#work[hidden]{display:none}
+a{color:var(--sky)}
+@media (prefers-reduced-motion:no-preference){.preview{transition:opacity .2s}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Weiterleiten</h1><button id="gear" aria-label="Einstellungen">Einstellungen</button></header>
+
+<section id="settings" hidden>
+  <h2>Einstellungen</h2>
+  <p class="hint">Alles hier bleibt nur in diesem Browser auf deinem iPhone gespeichert.</p>
+  <label for="handle">Bluesky-Handle</label>
+  <input id="handle" autocomplete="username" autocapitalize="off" placeholder="name.bsky.social">
+  <label for="apppw">Bluesky-App-Passwort (nicht dein normales Passwort)</label>
+  <input id="apppw" type="password" autocomplete="off" placeholder="xxxx-xxxx-xxxx-xxxx">
+  <p class="hint">Anlegen in der Bluesky-App unter Einstellungen › Datenschutz und Sicherheit › App-Passwörter.</p>
+  <label for="tags">Deine Hashtags (durch Leerzeichen oder Komma getrennt)</label>
+  <input id="tags" autocapitalize="off" placeholder="#KI #Klima #Österreich">
+  <div class="row"><span></span><button id="save" class="primary" style="width:auto">Speichern</button></div>
+  <div id="setmsg" class="msg"></div>
+</section>
+
+<section id="empty" hidden>
+  <h2>Kein Artikel übergeben</h2>
+  <p class="hint">Normalerweise kommst du über den Kurzbefehl „Weiterleiten“ aus dem Teilen-Menü hierher. Du kannst einen Link auch einfügen:</p>
+  <label for="manual">Link</label>
+  <input id="manual" type="url" placeholder="https://…">
+  <div class="row"><span></span><button id="go" style="width:auto">Laden</button></div>
+</section>
+
+<div id="work" hidden>
+  <section>
+    <a id="prev" class="preview" target="_blank" rel="noopener">
+      <img id="pimg" alt="" hidden>
+      <div><b id="ptitle">Lade Vorschau …</b><small id="pdesc"></small><small id="phost"></small></div>
+    </a>
+    <div id="seen" class="done"></div>
+  </section>
+
+  <section>
+    <h2>Bluesky</h2>
+    <label for="text">Text</label>
+    <textarea id="text"></textarea>
+    <div class="chips" id="chips"></div>
+    <div class="row"><span id="count" class="count">0 / 300</span><span>Linkvorschau wird angehängt</span></div>
+    <button id="post" class="primary">Auf Bluesky posten</button>
+    <div id="bmsg" class="msg" role="status"></div>
+  </section>
+
+  <section>
+    <h2>Flipboard</h2>
+    <button id="flip" class="flip">An Flipboard teilen …</button>
+    <p class="hint">Öffnet das Teilen-Menü. Tippe dort auf Flipboard und wähle das Magazin.
+      Falls Flipboard dort fehlt: <a id="flipweb" target="_blank" rel="noopener">im Web flippen</a>.</p>
+    <div id="fmsg" class="msg"></div>
+  </section>
+</div>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem('wl.'+k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('wl.'+k, JSON.stringify(v)); }catch(e){} }
+};
+const enc = new TextEncoder();
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('de', {granularity:'grapheme'}) : null;
+const graphemes = s => seg ? [...seg.segment(s)].length : [...s].length;
+
+let art = {url:'', title:''}, card = null, active = new Set();
+
+function parseTags(s){
+  return [...new Set((s || '').split(/[\s,;]+/).map(t => t.replace(/^#+/, '').trim()).filter(Boolean))];
+}
+
+/* ---------- Einstellungen ---------- */
+function openSettings(show){ $('settings').hidden = !show; }
+$('gear').addEventListener('click', () => openSettings($('settings').hidden));
+$('handle').value = LS.get('handle', '');
+$('apppw').value = LS.get('apppw', '');
+$('tags').value = LS.get('tags', []).map(t => '#'+t).join(' ');
+$('save').addEventListener('click', () => {
+  const h = $('handle').value.trim().replace(/^@/, '');
+  LS.set('handle', h); LS.set('apppw', $('apppw').value.trim());
+  LS.set('tags', parseTags($('tags').value)); LS.set('session', null);
+  $('setmsg').textContent = 'Gespeichert.'; $('setmsg').className = 'msg ok';
+  renderChips();
+});
+
+/* ---------- Hashtag-Chips ---------- */
+function renderChips(){
+  const tags = LS.get('tags', []);
+  $('chips').innerHTML = '';
+  for (const t of tags){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip' + (active.has(t) ? ' on' : '');
+    b.textContent = '#' + t; b.setAttribute('aria-pressed', active.has(t));
+    b.addEventListener('click', () => { toggleTag(t); });
+    $('chips').appendChild(b);
+  }
+}
+function toggleTag(t){
+  let txt = $('text').value;
+  const re = new RegExp('(^|\\s)#' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?=\\s|$)', 'u');
+  if (active.has(t)){ active.delete(t); txt = txt.replace(re, '$1').replace(/[ \t]+$/gm, '').replace(/^[ \t]+(?=#)/gm, '').replace(/\n+$/, ''); }
+  else { active.add(t); txt = txt.replace(/\s+$/, '') + (/(^|\s)#\S+$/.test(txt.trim()) ? ' ' : '\n\n') + '#' + t; }
+  $('text').value = txt; updateCount(); renderChips();
+}
+function updateCount(){
+  const n = graphemes($('text').value);
+  $('count').textContent = n + ' / 300';
+  $('count').classList.toggle('over', n > 300);
+  $('post').disabled = n > 300;
+}
+$('text').addEventListener('input', updateCount);
+
+/* ---------- Facetten (klickbare Hashtags und Links) ---------- */
+function facets(text){
+  const out = [];
+  const byteAt = i => enc.encode(text.slice(0, i)).length;
+  for (const m of text.matchAll(/(^|\s)#([^\s#]+)/gu)){
+    const tag = m[2].replace(/[.,;:!?"'()\[\]]+$/u, '');
+    if (!tag || /^\d+$/.test(tag) || tag.length > 64) continue;
+    const start = m.index + m[1].length, end = start + 1 + tag.length;
+    out.push({index:{byteStart:byteAt(start), byteEnd:byteAt(end)}, features:[{$type:'app.bsky.richtext.facet#tag', tag}]});
+  }
+  for (const m of text.matchAll(/https?:\/\/[^\s]+[^\s.,;:!?)"']/g)){
+    out.push({index:{byteStart:byteAt(m.index), byteEnd:byteAt(m.index + m[0].length)}, features:[{$type:'app.bsky.richtext.facet#link', uri:m[0]}]});
+  }
+  return out;
+}
+
+/* ---------- Bluesky-API ---------- */
+async function xrpc(base, method, {jwt, body, raw, type} = {}){
+  const headers = {};
+  if (jwt) headers.Authorization = 'Bearer ' + jwt;
+  if (body !== undefined){ headers['Content-Type'] = 'application/json'; }
+  if (raw){ headers['Content-Type'] = type || 'application/octet-stream'; }
+  const r = await fetch(base + '/xrpc/' + method, {method:'POST', headers, body: raw || (body !== undefined ? JSON.stringify(body) : undefined)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok){ const e = new Error(data.message || data.error || ('HTTP ' + r.status)); e.code = data.error; e.status = r.status; throw e; }
+  return data;
+}
+function pdsFrom(s){
+  const svc = s.didDoc && s.didDoc.service && s.didDoc.service.find(x => x.id === '#atproto_pds');
+  return svc ? svc.serviceEndpoint : 'https://bsky.social';
+}
+async function login(){
+  const handle = LS.get('handle', ''), pw = LS.get('apppw', '');
+  if (!handle || !pw){ openSettings(true); throw new Error('Bitte zuerst Handle und App-Passwort in den Einstellungen eintragen.'); }
+  const s = await xrpc('https://bsky.social', 'com.atproto.server.createSession', {body:{identifier:handle, password:pw}});
+  const sess = {did:s.did, access:s.accessJwt, refresh:s.refreshJwt, pds:pdsFrom(s)};
+  LS.set('session', sess); return sess;
+}
+async function refresh(sess){
+  try{
+    const s = await xrpc(sess.pds, 'com.atproto.server.refreshSession', {jwt:sess.refresh});
+    const n = {did:s.did, access:s.accessJwt, refresh:s.refreshJwt, pds:pdsFrom(s) || sess.pds};
+    LS.set('session', n); return n;
+  }catch(e){ return login(); }
+}
+async function authed(fn){
+  let sess = LS.get('session', null) || await login();
+  try{ return await fn(sess); }
+  catch(e){
+    if (e.code === 'ExpiredToken' || e.code === 'InvalidToken' || e.status === 401){ sess = await refresh(sess); return fn(sess); }
+    throw e;
+  }
+}
+
+/* ---------- Linkvorschau ---------- */
+async function loadCard(url){
+  try{
+    const r = await fetch('https://cardyb.bsky.app/v1/extract?url=' + encodeURIComponent(url));
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    card = {title:d.title || art.title || url, description:d.description || '', image:d.image || ''};
+  }catch(e){
+    card = {title:art.title || url, description:'', image:''};
+  }
+  $('ptitle').textContent = card.title;
+  $('pdesc').textContent = card.description.length > 160 ? card.description.slice(0, 157) + '…' : card.description;
+  if (card.image){ $('pimg').src = card.image; $('pimg').hidden = false; $('pimg').onerror = () => { $('pimg').hidden = true; }; }
+  if (!$('text').value.trim()){ $('text').value = card.title; updateCount(); }
+  $('flipweb').href = 'https://share.flipboard.com/bookmarklet/popout?v=2&title=' + encodeURIComponent(card.title) + '&url=' + encodeURIComponent(url);
+}
+async function shrink(blob){
+  if (blob.size <= 950000) return blob;
+  const bmp = await createImageBitmap(blob);
+  const scale = Math.min(1, 1200 / bmp.width);
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  for (const q of [0.85, 0.7, 0.55]){
+    const b = await new Promise(res => c.toBlob(res, 'image/jpeg', q));
+    if (b && b.size <= 950000) return b;
+  }
+  return null;
+}
+
+/* ---------- Posten ---------- */
+const history = () => LS.get('history', []);
+function markDone(kind){
+  const h = history().filter(x => x.url !== art.url || x.kind !== kind);
+  h.unshift({url:art.url, kind, at:Date.now()}); LS.set('history', h.slice(0, 200));
+  showSeen();
+}
+function showSeen(){
+  const h = history().filter(x => x.url === art.url);
+  const fmt = t => new Date(t).toLocaleString('de-AT', {day:'numeric', month:'numeric', hour:'2-digit', minute:'2-digit'});
+  $('seen').textContent = h.map(x => (x.kind === 'bsky' ? 'Bluesky' : 'Flipboard') + ' am ' + fmt(x.at)).join(' · ');
+  if (h.length) $('seen').textContent = 'Schon weitergeleitet: ' + $('seen').textContent;
+}
+$('post').addEventListener('click', async () => {
+  const text = $('text').value.trim();
+  if (!text){ $('bmsg').textContent = 'Der Text ist leer.'; $('bmsg').className = 'msg err'; return; }
+  $('post').disabled = true; $('bmsg').className = 'msg'; $('bmsg').textContent = 'Poste …';
+  try{
+    const uri = await authed(async sess => {
+      const external = {uri:art.url, title:(card && card.title) || art.title || art.url, description:(card && card.description) || ''};
+      if (card && card.image){
+        try{
+          const img = await shrink(await (await fetch(card.image)).blob());
+          if (img){ const up = await xrpc(sess.pds, 'com.atproto.repo.uploadBlob', {jwt:sess.access, raw:img, type:img.type || 'image/jpeg'}); external.thumb = up.blob; }
+        }catch(e){ if (e.code) throw e; }
+      }
+      const record = {$type:'app.bsky.feed.post', text, createdAt:new Date().toISOString(), langs:['de'], embed:{$type:'app.bsky.embed.external', external}};
+      const f = facets(text); if (f.length) record.facets = f;
+      const res = await xrpc(sess.pds, 'com.atproto.repo.createRecord', {jwt:sess.access, body:{repo:sess.did, collection:'app.bsky.feed.post', record}});
+      return res.uri;
+    });
+    const rkey = uri.split('/').pop(), handle = LS.get('handle', '');
+    $('bmsg').className = 'msg ok';
+    $('bmsg').innerHTML = 'Gepostet. <a target="_blank" rel="noopener" href="https://bsky.app/profile/' + encodeURIComponent(handle) + '/post/' + encodeURIComponent(rkey) + '">Ansehen</a>';
+    markDone('bsky');
+  }catch(e){
+    $('bmsg').className = 'msg err'; $('bmsg').textContent = 'Fehler: ' + e.message;
+    $('post').disabled = false;
+  }
+});
+
+/* ---------- Flipboard ---------- */
+$('flip').addEventListener('click', async () => {
+  if (navigator.share){
+    try{ await navigator.share({url:art.url}); markDone('flip'); $('fmsg').textContent = ''; }
+    catch(e){ if (e.name !== 'AbortError'){ $('fmsg').className = 'msg err'; $('fmsg').textContent = 'Teilen nicht möglich, nimm den Web-Link unten.'; } }
+  } else { window.location.href = $('flipweb').href; }
+});
+
+/* ---------- Start ---------- */
+function start(url, title){
+  art = {url, title:title || ''};
+  $('empty').hidden = true; $('work').hidden = false;
+  $('prev').href = url;
+  try{ $('phost').textContent = new URL(url).hostname.replace(/^www\./, ''); }catch(e){}
+  if (title){ $('text').value = title; }
+  updateCount(); renderChips(); showSeen(); loadCard(url);
+}
+const q = new URLSearchParams(location.search);
+let u = q.get('url') || '', t = q.get('title') || '';
+if (!/^https?:\/\//i.test(u)){ const m = (u + ' ' + (q.get('text') || '')).match(/https?:\/\/\S+/); u = m ? m[0] : ''; }
+if (u) start(u, t);
+else { $('empty').hidden = false; }
+$('go').addEventListener('click', () => { const v = $('manual').value.trim(); if (/^https?:\/\//i.test(v)) start(v, ''); });
+if (!LS.get('handle', '')) openSettings(true);
+renderChips();
+}
+</script>
+</body>
+</html>
