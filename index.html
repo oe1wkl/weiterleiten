@@ -68,6 +68,7 @@ a{color:var(--sky)}
 
 <section id="empty" hidden>
   <h2>Kein Artikel übergeben</h2>
+  <p class="hint" id="dbg" style="overflow-wrap:anywhere"></p>
   <p class="hint">In Feedly: Teilen › Link kopieren. Dann hier tippen:</p>
   <button id="paste" class="primary">Link aus Zwischenablage holen</button>
   <p class="hint">Oder den Link selbst einfügen:</p>
@@ -306,10 +307,23 @@ function start(url, title){
   updateCount(); renderChips(); showSeen(); loadCard(url);
 }
 const q = new URLSearchParams(location.search);
-let u = q.get('url') || '', t = q.get('title') || '';
-if (!/^https?:\/\//i.test(u)){ const m = (u + ' ' + (q.get('text') || '')).match(/https?:\/\/\S+/); u = m ? m[0] : ''; }
+function findUrl(raw){
+  let s = raw || '';
+  for (let i = 0; i < 4; i++){
+    const m = s.match(/https?:\/\/[^\s"'<>]+/i);
+    if (m) return m[0];
+    try{ const d = decodeURIComponent(s.replace(/\+/g, ' ')); if (d === s) break; s = d; }catch(e){ break; }
+  }
+  return '';
+}
+let u = findUrl(q.get('url')) || findUrl(q.get('text')) || findUrl(location.search.slice(1)) || findUrl(location.hash.slice(1));
+const t = q.get('title') || '';
 if (u) start(u, t);
-else { $('empty').hidden = false; }
+else {
+  $('empty').hidden = false;
+  const raw = (location.search + location.hash).slice(0, 300);
+  $('dbg').textContent = raw ? 'Empfangen: ' + raw : 'Die Seite wurde ohne Link aufgerufen (nichts nach „?url=“).';
+}
 $('paste').addEventListener('click', async () => {
   try{
     const txt = await navigator.clipboard.readText();
